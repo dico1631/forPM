@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id         String   @id @default(uuid())
+  email      String   @unique
+  name       String
+  department String?
+  role       String   @default("user")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  ownedProjects      Project[]           @relation("ProjectOwner")
+  projectMembers     ProjectMember[]
+  wbsItemAssignments WBSItemAssignee[]
+}
+
+model Project {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String
+  status      String    @default("active")
+  startDate   DateTime?
+  endDate     DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  owner            User                  @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members          ProjectMember[]
+  wbsItems         WBSItem[]
+  taskDependencies TaskDependency[]
+  statusOptions    ProjectStatusOption[]
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model ProjectStatusOption {
+  id        String   @id @default(uuid())
+  projectId String
+  name      String
+  color     String?  @default("#1890ff")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid())
+  projectId String
+  userId    String
+  role      String   @default("member")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+  @@index([userId])
+}
+
+model WBSItem {
+  id                String    @id @default(uuid())
+  projectId         String
+  parentId          String?
+  code              String
+  name              String?
+  description       String?
+  level             Int       @default(0)
+  order             Int       @default(0)
+  division          String
+  majorCategory     String
+  mediumCategory    String?
+  minorCategory     String?
+  status            String    @default("진행예정")
+  plannedStartDate  DateTime?
+  plannedEndDate    DateTime?
+  estimatedDuration Int?
+  actualStartDate   DateTime?
+  actualEndDate     DateTime?
+  actualDuration    Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  project      Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent       WBSItem?         @relation("WBSHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children     WBSItem[]        @relation("WBSHierarchy")
+  assignees    WBSItemAssignee[]
+  predecessors TaskDependency[] @relation("Predecessor")
+  successors   TaskDependency[] @relation("Successor")
+
+  @@index([projectId])
+  @@index([parentId])
+  @@index([code])
+}
+
+model WBSItemAssignee {
+  id        String   @id @default(uuid())
+  wbsItemId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  wbsItem WBSItem @relation(fields: [wbsItemId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([wbsItemId, userId])
+  @@index([wbsItemId])
+  @@index([userId])
+}
+
+model TaskDependency {
+  id             String   @id @default(uuid())
+  projectId      String
+  predecessorId  String
+  successorId    String
+  dependencyType String   @default("FS")
+  lagDays        Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  predecessor WBSItem @relation("Predecessor", fields: [predecessorId], references: [id], onDelete: Cascade)
+  successor   WBSItem @relation("Successor", fields: [successorId], references: [id], onDelete: Cascade)
+
+  @@unique([predecessorId, successorId])
+  @@index([projectId])
+  @@index([predecessorId])
+  @@index([successorId])
+}
